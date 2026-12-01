@@ -194,3 +194,24 @@ SELECT
   (SELECT sum(amount_usd) FROM ad_spend s WHERE s.source = l.source) AS spend_usd
 FROM leads l
 GROUP BY l.source;
+
+-- ---------------------------------------------------------------------
+-- Lock the tables away from Supabase's public REST API (anon / authenticated
+-- roles). n8n connects directly as the table owner, which is not affected.
+-- Without this, Supabase flags "Table publicly accessible" (rls_disabled_in_public).
+-- ---------------------------------------------------------------------
+ALTER TABLE settings           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE processed_events   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE leads              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE appointments       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scheduled_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sent_messages      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE alerts             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ad_spend           ENABLE ROW LEVEL SECURITY;
+ALTER VIEW v_source_funnel SET (security_invoker = true);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM anon, authenticated;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+  END IF;
+END $$;
